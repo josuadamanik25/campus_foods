@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "32977178305",
+    "project_id": "praktek-firebase-joshua",
+    "storage_bucket": "praktek-firebase-joshua.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:32977178305:android:77e6b0b431e7c7ae620e40",
+        "android_client_info": {
+          "package_name": "com.example.campus_foods"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyANfzPiVazdpws0fazxrQLxDREHsaJ3JHE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:32977178305:android:0200532ff419b82f620e40",
+        "android_client_info": {
+          "package_name": "com.example.firebase"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyANfzPiVazdpws0fazxrQLxDREHsaJ3JHE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

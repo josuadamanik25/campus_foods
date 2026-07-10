@@ -1,0 +1,17 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "CampusFoods (Debug HP)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart",
+            "args": [
+                "--android-skip-build-dependency-validation"
+            ],
+            "vmAdditionalArgs": [
+                "--enable-vm-service"
+            ]
+        }
+    ]
+}
