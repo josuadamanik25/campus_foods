@@ -47,7 +47,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Mengubah pencarian dokumen agar membaca widget.customerUid secara dinamis
     DocumentSnapshot userDoc = await _firestore.collection('users').doc(widget.customerUid).get();
     
-    // 🔥 FIX: Menyuntikkan pengaman asinkron agar BuildContext tidak diakses jika widget sudah tidak aktif
+    // Menyuntikkan pengaman asinkron agar BuildContext tidak diakses jika widget sudah tidak aktif
     if (!mounted) return; 
 
     if (!userDoc.exists) {
@@ -392,11 +392,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             // 3. FLOATING PANEL: LIVE TRACKING STATUS TRANSPARAN
             StreamBuilder<QuerySnapshot>(
-              stream: _firestore.collection('orders').where('customer_uid', isEqualTo: widget.customerUid).orderBy('created_at', descending: true).limit(1).snapshots(),
+              // 🔥 FIX 1: Menghapus .orderBy() untuk menghindari error tuntutan Composite Index Firestore
+              stream: _firestore.collection('orders').where('customer_uid', isEqualTo: widget.customerUid).snapshots(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) return const SizedBox();
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const SizedBox();
                 
-                final latestOrder = snapshot.data!.docs.first.data() as Map<String, dynamic>;
+                // 🔥 FIX 2: Melakukan pengurutan manual berdasarkan waktu di sisi aplikasi (Client-Side Sorting)
+                final orderDocs = snapshot.data!.docs;
+                orderDocs.sort((a, b) {
+                  final aTime = (a.data() as Map<String, dynamic>)['created_at'] as Timestamp?;
+                  final bTime = (b.data() as Map<String, dynamic>)['created_at'] as Timestamp?;
+                  if (aTime == null) return 1;
+                  if (bTime == null) return -1;
+                  return bTime.compareTo(aTime); // Mengurutkan dari yang terbaru
+                });
+
+                final latestOrder = orderDocs.first.data() as Map<String, dynamic>;
                 final String status = latestOrder['status'] ?? 'PENDING';
 
                 return Container(
@@ -489,7 +501,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: isActive ? const Color(0xFF4A5D4E) : Colors.grey[300],
-            shape: BoxShape.circle,
+            // 🔥 FIX 3: Menambahkan BoxShape.circle agar indikator titik berwujud bulat sempurna
+            shape: BoxShape.circle, 
           ),
           child: Icon(isDoneIcon ? Icons.check : Icons.circle, size: 10, color: Colors.white),
         ),

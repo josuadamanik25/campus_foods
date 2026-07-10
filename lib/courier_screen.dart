@@ -54,19 +54,28 @@ class CourierScreen extends StatelessWidget {
               ),
             ),
 
-            // 🗂️ STREAM LIST: Memantau pesanan berstatus 'SHIPPING' secara live
+            // 🗂️ STREAM LIST: Mendengarkan status PROCESSING & SHIPPING secara bersamaan
             Expanded(
               child: StreamBuilder<QuerySnapshot>(
-                stream: firestore.collection('orders').where('status', isEqualTo: 'SHIPPING').snapshots(),
+                // 🔥 FIX: Mengubah kueri agar menangkap status PROCESSING (Siap Ambil) dan SHIPPING (Sedang Diantar)
+                stream: firestore.collection('orders').where('status', whereIn: ['PROCESSING', 'SHIPPING']).snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) return const Center(child: Text("Terjadi kesalahan sistem."));
                   if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Color(0xFF4A5D4E)));
 
-                  // Filter Pengaman: Kurir hanya melihat orderan yang belum diambil (null) ATAU yang sudah diambil oleh dirinya sendiri
+                  // Filter Cerdas di Sisi Aplikasi:
                   final activeOrders = snapshot.data!.docs.where((doc) {
                     final data = doc.data() as Map<String, dynamic>;
+                    final String status = data['status'] ?? '';
                     final String? assignedCourierId = data['courier_uid'];
-                    return assignedCourierId == null || assignedCourierId == courierUid;
+                    
+                    // Kondisi A: Status PROCESSING dan belum diklaim oleh kurir manapun
+                    bool isAvailableTask = (status == 'PROCESSING' && assignedCourierId == null);
+                    
+                    // Kondisi B: Status SHIPPING dan diambil oleh kurir aktif saat ini
+                    bool isMyActiveTask = (status == 'SHIPPING' && assignedCourierId == courierUid);
+
+                    return isAvailableTask || isMyActiveTask;
                   }).toList();
 
                   if (activeOrders.isEmpty) {
@@ -77,10 +86,10 @@ class CourierScreen extends StatelessWidget {
                           const Text("📦", style: TextStyle(fontSize: 48)),
                           const SizedBox(height: 10),
                           Text(
-                            "Semua tugas selesai diantar!",
+                            "Belum ada tugas pengantaran",
                             style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, color: const Color(0xFF3A4D3F)),
                           ),
-                          const Text("Menunggu pesanan baru matang dari kantin...", style: TextStyle(color: Colors.grey, fontSize: 12)),
+                          const Text("Menunggu pesanan divalidasi oleh kantin...", style: TextStyle(color: Colors.grey, fontSize: 12)),
                         ],
                       ),
                     );
@@ -99,9 +108,7 @@ class CourierScreen extends StatelessWidget {
                       final String lokasi = order['lokasi_antar'] ?? '-';
                       final String jabatan = order['customer_jabatan'] ?? 'Mahasiswa';
                       final List<dynamic> items = order['items'] ?? [];
-                      
-                      // Status kepemilikan orderan oleh kurir aktif
-                      final bool isTakenByMe = order['courier_uid'] == courierUid;
+                      final String status = order['status'] ?? 'PROCESSING';
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 16),
@@ -119,7 +126,11 @@ class CourierScreen extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: const BoxDecoration(color: Color(0xFFD2E0D5), shape: BoxShape.circle),
-                                  child: const Icon(Icons.delivery_dining, color: Color(0xFF4A5D4E), size: 24),
+                                  child: Icon(
+                                    status == 'PROCESSING' ? Icons.playlist_add_check_rounded : Icons.delivery_dining, 
+                                    color: const Color(0xFF4A5D4E), 
+                                    size: 24
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -138,7 +149,7 @@ class CourierScreen extends StatelessWidget {
                             ),
                             const Divider(height: 24, color: Color(0xFFE6E8E3)),
 
-                            // Manifes Nota Ringkas ala Tampilan Gambar
+                            // Manifes Nota Ringkas
                             const Text("Order Pemesanan:", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
                             const SizedBox(height: 4),
                             Text("No. Invoice : $invoice", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
@@ -146,12 +157,12 @@ class CourierScreen extends StatelessWidget {
                             const Text("Status Pembayaran : COMPLETED", style: TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 16),
 
-                            // 👑 INDIKATOR JABATAN RAKSASA
+                            // INDIKATOR JABATAN
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFD2E0D5), // Hijau sage transparan
+                                color: const Color(0xFFD2E0D5), 
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(color: const Color(0xFF4A5D4E), width: 1),
                               ),
@@ -174,15 +185,14 @@ class CourierScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 16),
 
-                            // 🛠️ LOGIKA TOMBOL DINAMIS: AMBIL PESANAN VS KONFIRMASI SELESAI
-                            if (!isTakenByMe)
-                              // Skenario jika pesanan masih kosong belum ada kurir yang klaim
+                            // 🛠️ LOGIKA TOMBOL DINAMIS YANG DISESUAIKAN BERDASARKAN STATUS FIRESTORE
+                            if (status == 'PROCESSING')
                               SizedBox(
                                 width: double.infinity,
                                 height: 46,
                                 child: ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4A5D4E), // Sage Green Tua menandakan siap ambil tugas
+                                    backgroundColor: const Color(0xFF4A5D4E), // Sage Green Tua siap ambil tugas
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
                                   icon: const Icon(Icons.add_shopping_cart_outlined, size: 16, color: Colors.white),
@@ -191,7 +201,7 @@ class CourierScreen extends StatelessWidget {
                                     style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white, letterSpacing: 0.5),
                                   ),
                                   onPressed: () async {
-                                    // Suntikkan ID dan Nama kurir aktif langsung ke Firestore Database
+                                    // Kurir mengambil tugas: Menyuntikkan UID & Nama Kurir ke Firestore
                                     await firestore.collection('orders').doc(docId).update({
                                       'courier_uid': courierUid,
                                       'courier_name': courierName,
@@ -200,15 +210,14 @@ class CourierScreen extends StatelessWidget {
                                     if (!context.mounted) return;
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
-                                        content: Text("🚀 Tugas Berhasil Kamu Ambil!"), 
+                                        content: Text("🚀 Tugas Berhasil Kamu Ambil! Menunggu Kantin Menyerahkan Makanan."), 
                                         backgroundColor: Color(0xFF4A5D4E)
                                       ),
                                     );
                                   },
                                 ),
                               )
-                            else ...[
-                              // Skenario jika pesanan sudah sukses diklaim oleh kurir yang sedang login ini
+                            else if (status == 'SHIPPING') ...[
                               SizedBox(
                                 width: double.infinity,
                                 height: 46,
@@ -239,7 +248,7 @@ class CourierScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
 
-                              // 🟢 QUICK-ACTION FOR WHATSAPP COMMUNICATION (Hanya tampil jika tugas sudah diambil)
+                              // QUICK-ACTION FOR WHATSAPP COMMUNICATION
                               SizedBox(
                                 width: double.infinity,
                                 height: 44,
